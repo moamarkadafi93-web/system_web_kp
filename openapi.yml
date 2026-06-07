@@ -1,0 +1,1736 @@
+openapi: 3.0.0
+info:
+  title: Sistem Kerja Praktik (KP) API
+  description: API untuk sistem manajemen Kerja Praktik dengan berbagai role pengguna
+  version: 1.0.0
+  contact:
+    name: API Support
+    email: support@sistem-kp.local
+  license:
+    name: MIT
+
+servers:
+  - url: http://localhost:8000
+    description: Development Server
+  - url: http://sistem-kp.local
+    description: Production Server
+
+paths:
+  /login:
+    post:
+      tags:
+        - Authentication
+      summary: Login user
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  format: password
+      responses:
+        '200':
+          description: Login berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  user:
+                    $ref: '#/components/schemas/User'
+                  token:
+                    type: string
+        '401':
+          description: Kredensial tidak valid
+
+  /logout:
+    post:
+      tags:
+        - Authentication
+      summary: Logout user
+      operationId: logout
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Logout berhasil
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  # ==================== ADMIN ROUTES ====================
+
+  /admin/dashboard:
+    get:
+      tags:
+        - Admin Dashboard
+      summary: Dapatkan dashboard admin
+      operationId: getAdminDashboard
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Dashboard data
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /admin/mahasiswa:
+    get:
+      tags:
+        - Admin Mahasiswa
+      summary: Daftar semua mahasiswa
+      operationId: listMahasiswa
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: per_page
+          in: query
+          schema:
+            type: integer
+            default: 15
+      responses:
+        '200':
+          description: Daftar mahasiswa
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MahasiswaProfile'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+    post:
+      tags:
+        - Admin Mahasiswa
+      summary: Tambah mahasiswa baru
+      operationId: createMahasiswa
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - email
+                - password
+                - nim
+                - prodi
+                - angkatan
+              properties:
+                name:
+                  type: string
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  minLength: 6
+                nim:
+                  type: string
+                prodi:
+                  type: string
+                  enum: [Teknik Elektro, Informatika, Teknik Sipil, Teknik Industri, Teknik Mesin, Arsitektur]
+                angkatan:
+                  type: string
+                no_hp:
+                  type: string
+                alamat:
+                  type: string
+      responses:
+        '201':
+          description: Mahasiswa berhasil ditambahkan
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /admin/mahasiswa/{mahasiswa_id}:
+    delete:
+      tags:
+        - Admin Mahasiswa
+      summary: Hapus mahasiswa
+      operationId: deleteMahasiswa
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: mahasiswa_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Mahasiswa berhasil dihapus
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /admin/pengajuan:
+    get:
+      tags:
+        - Admin Pengajuan KP
+      summary: Daftar semua pengajuan KP
+      operationId: listAdminPengajuan
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: per_page
+          in: query
+          schema:
+            type: integer
+            default: 15
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, disetujui_admin, ditolak_admin, disetujui_kaprodi, ditolak_kaprodi]
+      responses:
+        '200':
+          description: Daftar pengajuan KP
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PengajuanKp'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /admin/pengajuan/{pengajuan_id}:
+    get:
+      tags:
+        - Admin Pengajuan KP
+      summary: Detail pengajuan KP
+      operationId: getAdminPengajuanDetail
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: pengajuan_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Detail pengajuan KP
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PengajuanKpDetail'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /admin/pengajuan/{pengajuan_id}/verifikasi:
+    post:
+      tags:
+        - Admin Pengajuan KP
+      summary: Verifikasi pengajuan KP
+      operationId: verifikasiAdminPengajuan
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: pengajuan_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - status
+              properties:
+                status:
+                  type: string
+                  enum: [disetujui_admin, ditolak_admin]
+                catatan_admin:
+                  type: string
+      responses:
+        '200':
+          description: Pengajuan berhasil diverifikasi
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /admin/pengajuan/{pengajuan_id}/verifikasi-dokumen:
+    post:
+      tags:
+        - Admin Pengajuan KP
+      summary: Verifikasi dokumen pengajuan
+      operationId: verifikasiDokumenAdmin
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: pengajuan_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - status_dokumen
+              properties:
+                status_dokumen:
+                  type: string
+                  enum: [lengkap, revisi]
+                catatan_dokumen:
+                  type: string
+      responses:
+        '200':
+          description: Status dokumen berhasil diperbarui
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /admin/pengajuan/{pengajuan_id}/upload-surat:
+    post:
+      tags:
+        - Admin Pengajuan KP
+      summary: Upload surat admin (Surat Pengantar/Keterangan)
+      operationId: uploadSuratAdmin
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: pengajuan_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - jenis_dokumen
+                - file
+              properties:
+                jenis_dokumen:
+                  type: string
+                  enum: [surat_pengantar_kp, surat_keterangan_kp]
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Surat berhasil diupload
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /admin/dokumen/{dokumen_id}/lihat:
+    get:
+      tags:
+        - Admin Dokumen
+      summary: Lihat dokumen (view)
+      operationId: viewDokumenAdmin
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: dokumen_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Dokumen ditampilkan
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /admin/dokumen/{dokumen_id}/download:
+    get:
+      tags:
+        - Admin Dokumen
+      summary: Download dokumen
+      operationId: downloadDokumenAdmin
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: dokumen_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: File dokumen
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  # ==================== MAHASISWA ROUTES ====================
+
+  /mahasiswa/dashboard:
+    get:
+      tags:
+        - Mahasiswa Dashboard
+      summary: Dapatkan dashboard mahasiswa
+      operationId: getMahasiswaDashboard
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Dashboard data
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /mahasiswa/daftar-kp:
+    get:
+      tags:
+        - Mahasiswa Pengajuan KP
+      summary: Tampilkan form pendaftaran KP
+      operationId: showMahasiswaPengajuanForm
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Form pendaftaran KP
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+    post:
+      tags:
+        - Mahasiswa Pengajuan KP
+      summary: Buat pengajuan KP
+      operationId: createMahasiswaPengajuan
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - nim
+                - prodi
+                - angkatan
+                - no_hp
+                - alamat
+                - judul_kp
+                - nama_perusahaan
+                - alamat_perusahaan
+              properties:
+                nim:
+                  type: string
+                prodi:
+                  type: string
+                  enum: [Teknik Elektro, Informatika, Teknik Sipil, Teknik Industri, Teknik Mesin, Arsitektur]
+                angkatan:
+                  type: string
+                no_hp:
+                  type: string
+                alamat:
+                  type: string
+                judul_kp:
+                  type: string
+                  maxLength: 255
+                nama_perusahaan:
+                  type: string
+                  maxLength: 255
+                alamat_perusahaan:
+                  type: string
+      responses:
+        '201':
+          description: Pengajuan KP berhasil dibuat
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /mahasiswa/pengajuan:
+    get:
+      tags:
+        - Mahasiswa Pengajuan KP
+      summary: Daftar pengajuan KP mahasiswa
+      operationId: listMahasiswaPengajuan
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Daftar pengajuan KP
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PengajuanKp'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /mahasiswa/status:
+    get:
+      tags:
+        - Mahasiswa Status
+      summary: Dapatkan status pengajuan KP
+      operationId: getMahasiswaStatus
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Status pengajuan KP
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /mahasiswa/bimbingan:
+    get:
+      tags:
+        - Mahasiswa Bimbingan
+      summary: Dapatkan informasi bimbingan
+      operationId: getMahasiswaBimbingan
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Informasi bimbingan
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /mahasiswa/logbook:
+    get:
+      tags:
+        - Mahasiswa Logbook
+      summary: Daftar logbook mahasiswa
+      operationId: listMahasiswaLogbook
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Daftar logbook
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Logbook'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+    post:
+      tags:
+        - Mahasiswa Logbook
+      summary: Tambah logbook
+      operationId: createMahasiswaLogbook
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - tanggal
+                - kegiatan
+              properties:
+                tanggal:
+                  type: string
+                  format: date
+                kegiatan:
+                  type: string
+                keterangan:
+                  type: string
+      responses:
+        '201':
+          description: Logbook berhasil ditambahkan
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /mahasiswa/dokumen:
+    get:
+      tags:
+        - Mahasiswa Dokumen
+      summary: Daftar dokumen mahasiswa
+      operationId: listMahasiswaDokumen
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Daftar dokumen
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DokumenPengajuanKp'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /mahasiswa/dokumen/upload:
+    post:
+      tags:
+        - Mahasiswa Dokumen
+      summary: Upload dokumen
+      operationId: uploadMahasiswaDokumen
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - jenis_dokumen
+                - file
+              properties:
+                jenis_dokumen:
+                  type: string
+                  enum: [form_pendaftaran, transkrip_nilai, sertifikat_studi_ekskursi, ktm]
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Dokumen berhasil diupload
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /mahasiswa/dokumen/{dokumen_id}:
+    delete:
+      tags:
+        - Mahasiswa Dokumen
+      summary: Hapus dokumen
+      operationId: deleteMahasiswaDokumen
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: dokumen_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Dokumen berhasil dihapus
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /mahasiswa/dokumen/{dokumen_id}/lihat:
+    get:
+      tags:
+        - Mahasiswa Dokumen
+      summary: Lihat dokumen
+      operationId: viewMahasiswaDokumen
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: dokumen_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Dokumen ditampilkan
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /mahasiswa/dokumen/{dokumen_id}/download:
+    get:
+      tags:
+        - Mahasiswa Dokumen
+      summary: Download dokumen
+      operationId: downloadMahasiswaDokumen
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: dokumen_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: File dokumen
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  # ==================== KAPRODI ROUTES ====================
+
+  /kaprodi/dashboard:
+    get:
+      tags:
+        - Kaprodi Dashboard
+      summary: Dapatkan dashboard Kaprodi
+      operationId: getKaprodiDashboard
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Dashboard Kaprodi
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /kaprodi/pengajuan-kp:
+    get:
+      tags:
+        - Kaprodi Pengajuan KP
+      summary: Daftar pengajuan KP (Kaprodi)
+      operationId: listKaprodiPengajuan
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: per_page
+          in: query
+          schema:
+            type: integer
+            default: 15
+      responses:
+        '200':
+          description: Daftar pengajuan KP
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PengajuanKp'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /kaprodi/pengajuan-kp/{pengajuan_id}:
+    get:
+      tags:
+        - Kaprodi Pengajuan KP
+      summary: Detail pengajuan KP (Kaprodi)
+      operationId: getKaprodiPengajuanDetail
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: pengajuan_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Detail pengajuan KP
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PengajuanKpDetail'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /kaprodi/pengajuan-kp/{pengajuan_id}/approve:
+    patch:
+      tags:
+        - Kaprodi Pengajuan KP
+      summary: Approve pengajuan KP
+      operationId: approveKaprodiPengajuan
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: pengajuan_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                catatan_kaprodi:
+                  type: string
+      responses:
+        '200':
+          description: Pengajuan berhasil disetujui
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /kaprodi/pengajuan-kp/{pengajuan_id}/reject:
+    patch:
+      tags:
+        - Kaprodi Pengajuan KP
+      summary: Reject pengajuan KP
+      operationId: rejectKaprodiPengajuan
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: pengajuan_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - catatan_kaprodi
+              properties:
+                catatan_kaprodi:
+                  type: string
+      responses:
+        '200':
+          description: Pengajuan berhasil ditolak
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /kaprodi/penugasan-pembimbing:
+    get:
+      tags:
+        - Kaprodi Penugasan Pembimbing
+      summary: Daftar penugasan pembimbing
+      operationId: getKaprodiPenugasan
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Daftar penugasan pembimbing
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /kaprodi/penugasan-pembimbing/{pengajuan_id}/assign:
+    post:
+      tags:
+        - Kaprodi Penugasan Pembimbing
+      summary: Assign dosen pembimbing
+      operationId: assignKaprodiPembimbing
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: pengajuan_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - dosen_pembimbing_id
+              properties:
+                dosen_pembimbing_id:
+                  type: integer
+      responses:
+        '200':
+          description: Dosen pembimbing berhasil ditugaskan
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /kaprodi/monitoring:
+    get:
+      tags:
+        - Kaprodi Monitoring
+      summary: Dapatkan data monitoring KP
+      operationId: getKaprodiMonitoring
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Data monitoring KP
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /kaprodi/laporan:
+    get:
+      tags:
+        - Kaprodi Laporan
+      summary: Dapatkan laporan KP
+      operationId: getKaprodiLaporan
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Laporan KP
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  # ==================== DOSEN PEMBIMBING ROUTES ====================
+
+  /dosen-pembimbing/dashboard:
+    get:
+      tags:
+        - Dosen Pembimbing Dashboard
+      summary: Dapatkan dashboard Dosen Pembimbing
+      operationId: getDosenDashboard
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Dashboard Dosen Pembimbing
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /dosen-pembimbing/bimbingan:
+    get:
+      tags:
+        - Dosen Pembimbing Bimbingan
+      summary: Daftar mahasiswa bimbingan
+      operationId: listDosenBimbingan
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Daftar mahasiswa bimbingan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PengajuanKp'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /dosen-pembimbing/bimbingan/{pengajuan_id}:
+    get:
+      tags:
+        - Dosen Pembimbing Bimbingan
+      summary: Detail mahasiswa bimbingan
+      operationId: getDosenBimbinganDetail
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: pengajuan_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Detail mahasiswa bimbingan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PengajuanKpDetail'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /dosen-pembimbing/bimbingan/{pengajuan_id}/logbook:
+    get:
+      tags:
+        - Dosen Pembimbing Bimbingan
+      summary: Daftar logbook mahasiswa bimbingan
+      operationId: getDosenBimbinganLogbook
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: pengajuan_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Daftar logbook
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Logbook'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /dosen-pembimbing/bimbingan/{pengajuan_id}/penilaian:
+    get:
+      tags:
+        - Dosen Pembimbing Penilaian
+      summary: Tampilkan form penilaian
+      operationId: showDosenPenilaianForm
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: pengajuan_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Form penilaian
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+    post:
+      tags:
+        - Dosen Pembimbing Penilaian
+      summary: Simpan penilaian mahasiswa
+      operationId: simpanDosenPenilaian
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: pengajuan_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - nilai_angka
+              properties:
+                nilai_angka:
+                  type: integer
+                  minimum: 0
+                  maximum: 100
+                catatan_dosen:
+                  type: string
+      responses:
+        '200':
+          description: Penilaian berhasil disimpan
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /dosen-pembimbing/jadwal:
+    get:
+      tags:
+        - Dosen Pembimbing Jadwal
+      summary: Daftar jadwal bimbingan
+      operationId: listDosenJadwal
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Daftar jadwal bimbingan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/JadwalBimbingan'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+    post:
+      tags:
+        - Dosen Pembimbing Jadwal
+      summary: Buat jadwal bimbingan
+      operationId: createDosenJadwal
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - mahasiswa_id
+                - tanggal
+                - jam
+              properties:
+                mahasiswa_id:
+                  type: integer
+                tanggal:
+                  type: string
+                  format: date
+                jam:
+                  type: string
+                  pattern: '^\d{2}:\d{2}$'
+                tempat:
+                  type: string
+                catatan:
+                  type: string
+      responses:
+        '201':
+          description: Jadwal berhasil dibuat
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  # ==================== PEMBIMBING LAPANGAN ROUTES ====================
+
+  /pembimbing-lapangan/dashboard:
+    get:
+      tags:
+        - Pembimbing Lapangan Dashboard
+      summary: Dapatkan dashboard Pembimbing Lapangan
+      operationId: getPembimbingLapanganDashboard
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Dashboard Pembimbing Lapangan
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /pembimbing-lapangan/mahasiswa:
+    get:
+      tags:
+        - Pembimbing Lapangan Mahasiswa
+      summary: Daftar mahasiswa
+      operationId: listPembimbingLapanganMahasiswa
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Daftar mahasiswa
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MahasiswaProfile'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /pembimbing-lapangan/pengajuan:
+    get:
+      tags:
+        - Pembimbing Lapangan Pengajuan
+      summary: Daftar pengajuan KP
+      operationId: listPembimbingLapanganPengajuan
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Daftar pengajuan KP
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PengajuanKp'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /pembimbing-lapangan/pengajuan/{pengajuan_id}:
+    get:
+      tags:
+        - Pembimbing Lapangan Pengajuan
+      summary: Detail pengajuan KP
+      operationId: getPembimbingLapanganPengajuanDetail
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: pengajuan_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Detail pengajuan KP
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PengajuanKpDetail'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /pembimbing-lapangan/logbook:
+    get:
+      tags:
+        - Pembimbing Lapangan Logbook
+      summary: Daftar logbook
+      operationId: listPembimbingLapanganLogbook
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Daftar logbook
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Logbook'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /pembimbing-lapangan/notifikasi:
+    get:
+      tags:
+        - Pembimbing Lapangan Notifikasi
+      summary: Daftar notifikasi
+      operationId: listPembimbingLapanganNotifikasi
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Daftar notifikasi
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  # ==================== PROFILE ROUTES ====================
+
+  /profile:
+    get:
+      tags:
+        - Profile
+      summary: Dapatkan profile pengguna
+      operationId: getProfile
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Profile pengguna
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+    patch:
+      tags:
+        - Profile
+      summary: Update profile pengguna
+      operationId: updateProfile
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  minLength: 6
+      responses:
+        '200':
+          description: Profile berhasil diupdate
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+    delete:
+      tags:
+        - Profile
+      summary: Hapus akun pengguna
+      operationId: deleteProfile
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Akun berhasil dihapus
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+components:
+  schemas:
+    User:
+      type: object
+      required:
+        - id
+        - name
+        - email
+        - role
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum: [admin, mahasiswa, kaprodi, dosen_pembimbing, pembimbing_lapangan]
+        email_verified_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    MahasiswaProfile:
+      type: object
+      required:
+        - id
+        - user_id
+        - nim
+        - prodi
+      properties:
+        id:
+          type: integer
+          format: int64
+        user_id:
+          type: integer
+          format: int64
+        nim:
+          type: string
+        prodi:
+          type: string
+          enum: [Teknik Elektro, Informatika, Teknik Sipil, Teknik Industri, Teknik Mesin, Arsitektur]
+        angkatan:
+          type: string
+        no_hp:
+          type: string
+          nullable: true
+        alamat:
+          type: string
+          nullable: true
+        user:
+          $ref: '#/components/schemas/User'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    PengajuanKp:
+      type: object
+      required:
+        - id
+        - user_id
+        - judul_kp
+        - nama_perusahaan
+        - status
+      properties:
+        id:
+          type: integer
+          format: int64
+        user_id:
+          type: integer
+          format: int64
+        judul_kp:
+          type: string
+        nama_perusahaan:
+          type: string
+        alamat_perusahaan:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [pending, disetujui_admin, ditolak_admin, disetujui_kaprodi, ditolak_kaprodi]
+        status_dokumen:
+          type: string
+          enum: [belum_upload, menunggu_verifikasi, lengkap, revisi]
+          nullable: true
+        catatan_admin:
+          type: string
+          nullable: true
+        catatan_kaprodi:
+          type: string
+          nullable: true
+        catatan_dokumen:
+          type: string
+          nullable: true
+        dosen_pembimbing_id:
+          type: integer
+          format: int64
+          nullable: true
+        nilai_angka:
+          type: integer
+          minimum: 0
+          maximum: 100
+          nullable: true
+        nilai_huruf:
+          type: string
+          enum: [A, B, C, D, E]
+          nullable: true
+        catatan_dosen:
+          type: string
+          nullable: true
+        user:
+          $ref: '#/components/schemas/User'
+        mahasiswa:
+          $ref: '#/components/schemas/User'
+        dosenPembimbing:
+          $ref: '#/components/schemas/User'
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    PengajuanKpDetail:
+      type: object
+      properties:
+        pengajuan:
+          $ref: '#/components/schemas/PengajuanKp'
+        mahasiswaProfile:
+          $ref: '#/components/schemas/MahasiswaProfile'
+        logbooks:
+          type: array
+          items:
+            $ref: '#/components/schemas/Logbook'
+        dokumen:
+          type: array
+          items:
+            $ref: '#/components/schemas/DokumenPengajuanKp'
+
+    Logbook:
+      type: object
+      required:
+        - id
+        - pengajuan_kp_id
+        - tanggal
+        - kegiatan
+      properties:
+        id:
+          type: integer
+          format: int64
+        pengajuan_kp_id:
+          type: integer
+          format: int64
+        tanggal:
+          type: string
+          format: date
+        kegiatan:
+          type: string
+        keterangan:
+          type: string
+          nullable: true
+        pengajuanKp:
+          $ref: '#/components/schemas/PengajuanKp'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    DokumenPengajuanKp:
+      type: object
+      required:
+        - id
+        - pengajuan_kp_id
+        - jenis_dokumen
+        - nama_file
+      properties:
+        id:
+          type: integer
+          format: int64
+        pengajuan_kp_id:
+          type: integer
+          format: int64
+        jenis_dokumen:
+          type: string
+          enum:
+            - form_pendaftaran
+            - transkrip_nilai
+            - sertifikat_studi_ekskursi
+            - ktm
+            - surat_pengantar_kp
+            - surat_keterangan_kp
+        nama_file:
+          type: string
+        file_path:
+          type: string
+        uploaded_by:
+          type: string
+          enum: [mahasiswa, admin]
+        status:
+          type: string
+          enum: [uploaded, verified, rejected]
+          nullable: true
+        catatan:
+          type: string
+          nullable: true
+        pengajuanKp:
+          $ref: '#/components/schemas/PengajuanKp'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    JadwalBimbingan:
+      type: object
+      required:
+        - id
+        - dosen_id
+        - mahasiswa_id
+        - tanggal
+        - jam
+      properties:
+        id:
+          type: integer
+          format: int64
+        dosen_id:
+          type: integer
+          format: int64
+        mahasiswa_id:
+          type: integer
+          format: int64
+        tanggal:
+          type: string
+          format: date
+        jam:
+          type: string
+          pattern: '^\d{2}:\d{2}$'
+        tempat:
+          type: string
+          nullable: true
+        catatan:
+          type: string
+          nullable: true
+        mahasiswa:
+          $ref: '#/components/schemas/User'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    Pagination:
+      type: object
+      properties:
+        current_page:
+          type: integer
+        per_page:
+          type: integer
+        total:
+          type: integer
+        last_page:
+          type: integer
+        from:
+          type: integer
+        to:
+          type: integer
+
+    Error:
+      type: object
+      properties:
+        message:
+          type: string
+        errors:
+          type: object
+          additionalProperties: true
+
+  responses:
+    UnauthorizedError:
+      description: Unauthorized - Token tidak valid atau expired
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    ForbiddenError:
+      description: Forbidden - User tidak memiliki akses
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    NotFoundError:
+      description: Not Found - Resource tidak ditemukan
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    ValidationError:
+      description: Validation Error - Data tidak valid
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Token JWT untuk autentikasi
+
+security:
+  - BearerAuth: []
+
+tags:
+  - name: Authentication
+    description: Endpoints untuk login dan logout
+  - name: Admin Dashboard
+    description: Dashboard Admin
+  - name: Admin Mahasiswa
+    description: Manajemen Mahasiswa oleh Admin
+  - name: Admin Pengajuan KP
+    description: Verifikasi Pengajuan KP oleh Admin
+  - name: Admin Dokumen
+    description: Manajemen Dokumen oleh Admin
+  - name: Mahasiswa Dashboard
+    description: Dashboard Mahasiswa
+  - name: Mahasiswa Pengajuan KP
+    description: Pengajuan KP oleh Mahasiswa
+  - name: Mahasiswa Status
+    description: Status Pengajuan Mahasiswa
+  - name: Mahasiswa Bimbingan
+    description: Informasi Bimbingan Mahasiswa
+  - name: Mahasiswa Logbook
+    description: Logbook Mahasiswa
+  - name: Mahasiswa Dokumen
+    description: Manajemen Dokumen Mahasiswa
+  - name: Kaprodi Dashboard
+    description: Dashboard Kaprodi
+  - name: Kaprodi Pengajuan KP
+    description: Review Pengajuan KP oleh Kaprodi
+  - name: Kaprodi Penugasan Pembimbing
+    description: Penugasan Dosen Pembimbing
+  - name: Kaprodi Monitoring
+    description: Monitoring KP
+  - name: Kaprodi Laporan
+    description: Laporan KP
+  - name: Dosen Pembimbing Dashboard
+    description: Dashboard Dosen Pembimbing
+  - name: Dosen Pembimbing Bimbingan
+    description: Bimbingan Dosen
+  - name: Dosen Pembimbing Penilaian
+    description: Penilaian oleh Dosen Pembimbing
+  - name: Dosen Pembimbing Jadwal
+    description: Manajemen Jadwal Bimbingan
+  - name: Pembimbing Lapangan Dashboard
+    description: Dashboard Pembimbing Lapangan
+  - name: Pembimbing Lapangan Mahasiswa
+    description: Daftar Mahasiswa
+  - name: Pembimbing Lapangan Pengajuan
+    description: Daftar Pengajuan KP
+  - name: Pembimbing Lapangan Logbook
+    description: Logbook Mahasiswa
+  - name: Pembimbing Lapangan Notifikasi
+    description: Notifikasi
+  - name: Profile
+    description: Manajemen Profile Pengguna

@@ -1,0 +1,88 @@
+# Environment
+.env
+.env.backup
+.env.production
+.env.local
+.env.*.local
+
+# IDE & Editors
+/.vscode
+/.idea
+/.fleet
+/.nova
+/.zed
+/.phpactor.json
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+*.sublime-project
+*.sublime-workspace
+
+# Dependencies
+/vendor
+/node_modules
+composer.lock
+package-lock.json
+yarn.lock
+
+# Build
+/public/build
+/public/hot
+/public/storage
+/public/css/*
+!/public/css/.gitkeep
+/public/js/*
+!/public/js/.gitkeep
+
+# Storage
+/storage/*.key
+/storage/pail
+/storage/logs/*
+!/storage/logs/.gitkeep
+/storage/framework/cache/data/*
+!/storage/framework/cache/data/.gitkeep
+/storage/framework/sessions/*
+!/storage/framework/sessions/.gitkeep
+/storage/framework/views/*
+!/storage/framework/views/.gitkeep
+/storage/app/uploads/*
+!/storage/app/uploads/.gitkeep
+
+# Cache & Testing
+/.phpunit.cache
+/.phpunit.result.cache
+/phpunit.xml
+.phpunit.result.cache
+coverage/
+.coverage
+.pytest_cache
+
+# Laravel
+/bootstrap/cache/*
+!/bootstrap/cache/.gitkeep
+/auth.json
+
+# Logs
+*.log
+npm-debug.log*
+yarn-error.log*
+
+# OS
+.DS_Store
+Thumbs.db
+ehthumbs.db
+
+# Vagrant
+Homestead.json
+Homestead.yaml
+
+# Temporary & Backup
+*.tmp
+*.temp
+*.bak
+*.orig
+.private
+secrets.json
+docker-compose.override.yml
